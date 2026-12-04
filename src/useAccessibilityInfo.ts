@@ -1,35 +1,22 @@
-import { useEffect, useState } from "react"
-import { AccessibilityInfo, AccessibilityChangeEventName } from "react-native"
-
-type AccessibilityInfoStaticInitializers =
-	| "isBoldTextEnabled"
-	| "isScreenReaderEnabled"
-	| "isGrayscaleEnabled"
-	| "isInvertColorsEnabled"
-	| "isReduceMotionEnabled"
-	| "isReduceTransparencyEnabled"
+import { useCallback, useSyncExternalStore } from "react"
+import { AccessibilityChangeEventName } from "react-native"
+import {
+	AccessibilityInfoStaticInitializer,
+	getAccessibilityState,
+	subscribeAccessibilityState,
+} from "./accessibilityStore"
 
 function useAccessibilityStateListener(
 	eventName: AccessibilityChangeEventName,
-	initializerName: AccessibilityInfoStaticInitializers,
+	initializerName: AccessibilityInfoStaticInitializer,
 ) {
-	const [isEnabled, setIsEnabled] = useState<boolean | undefined>(undefined)
+	const subscribe = useCallback(
+		(listener: () => void) => subscribeAccessibilityState(eventName, initializerName, listener),
+		[eventName, initializerName],
+	)
+	const getSnapshot = useCallback(() => getAccessibilityState(eventName), [eventName])
 
-	useEffect(() => {
-		if (!AccessibilityInfo[initializerName]) {
-			return
-		}
-
-		AccessibilityInfo[initializerName]().then(setIsEnabled)
-
-		const subscription = AccessibilityInfo.addEventListener(eventName, setIsEnabled)
-
-		return () => {
-			subscription.remove()
-		}
-	}, [eventName, initializerName])
-
-	return isEnabled
+	return useSyncExternalStore(subscribe, getSnapshot)
 }
 
 export function useAccessibilityInfo() {
